@@ -179,6 +179,38 @@ h1{font-size:28px;font-weight:800;line-height:1;color:var(--tx);}
       <div class="owm-item-lbl">☁️ DEBESUOTA</div>
       <div class="owm-item-val" id="owmClouds">--%</div>
     </div>
+    <div>
+      <div class="owm-item-lbl">🧭 VĖJO KRYPTIS</div>
+      <div class="owm-item-val" id="owmWindDir">--</div>
+    </div>
+    <div>
+      <div class="owm-item-lbl">👁️ MATOMUMAS</div>
+      <div class="owm-item-val" id="owmVis">-- km</div>
+    </div>
+    <div>
+      <div class="owm-item-lbl">🌅 SAULĖTEKIS</div>
+      <div class="owm-item-val" id="owmSunrise">--:--</div>
+    </div>
+    <div>
+      <div class="owm-item-lbl">🌇 SAULĖLYDIS</div>
+      <div class="owm-item-val" id="owmSunset">--:--</div>
+    </div>
+    <div>
+      <div class="owm-item-lbl">🌧️ KRITULIAI 1H</div>
+      <div class="owm-item-val" id="owmRain">0 mm</div>
+    </div>
+    <div>
+      <div class="owm-item-lbl">💨 PAGRAUŽOS</div>
+      <div class="owm-item-val" id="owmGust">-- m/s</div>
+    </div>
+  </div>
+  <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
+    <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--mu);margin-bottom:8px;">ARTIMIAUSIOS VALANDOS</div>
+    <div id="owmHourly" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;"></div>
+  </div>
+  <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
+    <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--mu);margin-bottom:8px;">KELIOS DIENOS</div>
+    <div id="owmDaily" style="display:grid;gap:6px;"></div>
   </div>
   <div class="owm-forecast">
     <div class="owm-fc-block">
@@ -261,10 +293,25 @@ h1{font-size:28px;font-weight:800;line-height:1;color:var(--tx);}
   <div class="chart-card temp-chart">
     <div class="chart-title">🌡️ Temperatūra<span class="period-label" id="tempPeriodLabel">PASKUTINĖ 1H</span></div>
     <div class="chart-container"><canvas id="tempChart"></canvas></div>
-    <div class="chart-stats">
-      <div class="chart-stat"><div class="chart-stat-val" id="tempMin" style="color:#4fc3f7">--°</div><div class="chart-stat-lbl">MIN</div></div>
-      <div class="chart-stat"><div class="chart-stat-val" id="tempAvg">--°</div><div class="chart-stat-lbl">VIDURKIS</div></div>
-      <div class="chart-stat"><div class="chart-stat-val" id="tempMax" style="color:var(--a2)">--°</div><div class="chart-stat-lbl">MAX</div></div>
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px;">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--a1);margin-bottom:8px;display:flex;justify-content:space-between;">
+        <span>🏠 VIDUS</span><span id="tsVTrend">--</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+        <div class="chart-stat"><div class="chart-stat-val" id="tsVMin" style="color:#4fc3f7">--°</div><div class="chart-stat-lbl">MIN <span id="tsVMinT"></span></div></div>
+        <div class="chart-stat"><div class="chart-stat-val" id="tsVAvg">--°</div><div class="chart-stat-lbl">VIDURKIS</div></div>
+        <div class="chart-stat"><div class="chart-stat-val" id="tsVMax" style="color:var(--a2)">--°</div><div class="chart-stat-lbl">MAX <span id="tsVMaxT"></span></div></div>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px;">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;color:#f39c12;margin-bottom:8px;display:flex;justify-content:space-between;">
+        <span>🌿 LAUKAS</span><span id="tsLTrend">--</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+        <div class="chart-stat"><div class="chart-stat-val" id="tsLMin" style="color:#4fc3f7">--°</div><div class="chart-stat-lbl">MIN <span id="tsLMinT"></span></div></div>
+        <div class="chart-stat"><div class="chart-stat-val" id="tsLAvg">--°</div><div class="chart-stat-lbl">VIDURKIS</div></div>
+        <div class="chart-stat"><div class="chart-stat-val" id="tsLMax" style="color:var(--a2)">--°</div><div class="chart-stat-lbl">MAX <span id="tsLMaxT"></span></div></div>
+      </div>
     </div>
   </div>
 
@@ -439,10 +486,11 @@ async function fetchCharts() {
   try {
     const data = await (await fetch(url)).json();
     const feeds = data.feeds || [];
-    const labels=[], vT=[], vH=[], lT=[], lH=[], pr=[];
+    const labels=[], tLabels=[], vT=[], vH=[], lT=[], lH=[], pr=[];
     feeds.forEach(f => {
       const t = new Date(f.created_at);
-      labels.push(t.toLocaleTimeString('lt-LT',{hour:'2-digit',minute:'2-digit'}));
+      const hhmm = t.toLocaleTimeString('lt-LT',{hour:'2-digit',minute:'2-digit'});
+      labels.push(hhmm); tLabels.push(hhmm);
       vT.push(f.field1?parseFloat(f.field1):null);
       vH.push(f.field2?parseFloat(f.field2):null);
       lT.push(f.field3?parseFloat(f.field3):null);
@@ -468,7 +516,28 @@ async function fetchCharts() {
       document.getElementById(id2).textContent = (v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+sfx;
       document.getElementById(id3).textContent = Math.max(...v).toFixed(1)+sfx;
     };
-    stat(vT,'tempMin','tempAvg','tempMax','°');
+    const tStats = (arr, p) => {
+      const idx = arr.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
+      if (!idx.length) return;
+      let iMin=idx[0], iMax=idx[0], sum=0;
+      idx.forEach(i=>{ sum+=arr[i]; if(arr[i]<arr[iMin]) iMin=i; if(arr[i]>arr[iMax]) iMax=i; });
+      const f = v => (v>0?'+':'')+v.toFixed(1)+'°';
+      document.getElementById(p+'Min').textContent = f(arr[iMin]);
+      document.getElementById(p+'MinT').textContent = '· '+tLabels[iMin];
+      document.getElementById(p+'Max').textContent = f(arr[iMax]);
+      document.getElementById(p+'MaxT').textContent = '· '+tLabels[iMax];
+      document.getElementById(p+'Avg').textContent = f(sum/idx.length);
+      // Tendencija: pirmų ir paskutinių 3 taškų vidurkis
+      const k = Math.min(3, Math.floor(idx.length/2)) || 1;
+      const m = ii => ii.reduce((x,i)=>x+arr[i],0)/ii.length;
+      const d = m(idx.slice(-k)) - m(idx.slice(0,k));
+      const el = document.getElementById(p+'Trend');
+      const arrow = d>0.3 ? '↑ kyla' : d<-0.3 ? '↓ leidžiasi' : '→ stabili';
+      el.textContent = arrow+' '+(d>0?'+':'')+d.toFixed(1)+'°';
+      el.style.color = d>0.3 ? '#f39c12' : d<-0.3 ? '#4fc3f7' : 'var(--mu)';
+    };
+    tStats(vT,'tsV');
+    tStats(lT,'tsL');
     stat(vH,'humiMin','humiAvg','humiMax','%');
     stat(pr,'pressMin','pressAvg','pressMax',' hPa');
   } catch(e) { console.error(e); }
@@ -684,35 +753,84 @@ function calcLocalForecast(feeds) {
 let _sun = null; // {rise, set} sekundėmis (UTC) iš OWM
 async function fetchOWM() {
   try {
+    const hm = t => new Date(t*1000).toLocaleTimeString('lt-LT',{hour:'2-digit',minute:'2-digit'});
+    const sgn = v => (v>0?'+':'')+v.toFixed(0)+'°';
     // Dabartiniai orai
     const r1 = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${OWM_CITY}&appid=${OWM_KEY}&units=metric&lang=lt`);
     const d1 = await r1.json();
-    document.getElementById('owmTemp').textContent = (d1.main.temp>0?'+':'')+d1.main.temp.toFixed(0)+'°';
+    document.getElementById('owmTemp').textContent = sgn(d1.main.temp);
     document.getElementById('owmDesc').textContent = d1.weather[0].description;
     document.getElementById('owmFeels').textContent = 'Junta kaip: '+(d1.main.feels_like>0?'+':'')+d1.main.feels_like.toFixed(0)+'°C';
     document.getElementById('owmIcon').textContent = owmEmoji(d1.weather[0].icon);
     window._owmIcon = d1.weather[0].icon;
     window._owmClouds = d1.clouds ? d1.clouds.all : null;
-    if (d1.sys && d1.sys.sunrise && d1.sys.sunset) _sun = { rise: d1.sys.sunrise, set: d1.sys.sunset };
+    if (d1.sys && d1.sys.sunrise && d1.sys.sunset) {
+      _sun = { rise: d1.sys.sunrise, set: d1.sys.sunset };
+      document.getElementById('owmSunrise').textContent = hm(d1.sys.sunrise);
+      document.getElementById('owmSunset').textContent  = hm(d1.sys.sunset);
+    }
     document.getElementById('owmHumi').textContent = d1.main.humidity+'%';
     document.getElementById('owmWind').textContent = d1.wind.speed.toFixed(1)+' m/s';
     document.getElementById('owmPressure').textContent = d1.main.pressure+' hPa';
     document.getElementById('owmClouds').textContent = d1.clouds.all+'%';
+    const dirs = ['Š','ŠR','R','PR','P','PV','V','ŠV'];
+    document.getElementById('owmWindDir').textContent = d1.wind.deg!=null
+      ? dirs[Math.round(d1.wind.deg/45)%8]+' · '+Math.round(d1.wind.deg)+'°' : '--';
+    document.getElementById('owmGust').textContent = d1.wind.gust!=null ? d1.wind.gust.toFixed(1)+' m/s' : '--';
+    document.getElementById('owmVis').textContent = d1.visibility!=null ? (d1.visibility/1000).toFixed(1)+' km' : '--';
+    const rain = (d1.rain && d1.rain['1h']) || 0, snow = (d1.snow && d1.snow['1h']) || 0;
+    document.getElementById('owmRain').textContent = snow ? snow.toFixed(1)+' mm ❄️' : rain.toFixed(1)+' mm';
 
-    // Rytojaus prognozė
-    const r2 = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${OWM_CITY}&appid=${OWM_KEY}&units=metric`);
+    // Prognozė (3h žingsniais, 5 dienos)
+    const r2 = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${OWM_CITY}&appid=${OWM_KEY}&units=metric&lang=lt`);
     const d2 = await r2.json();
-    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
-    const tDay = tomorrow.toISOString().split('T')[0];
-    let tMax=-99, tMin=99;
-    d2.list.forEach(item => {
-      if (item.dt_txt.startsWith(tDay)) {
-        if (item.main.temp_max > tMax) tMax = item.main.temp_max;
-        if (item.main.temp_min < tMin) tMin = item.main.temp_min;
-      }
+    const list = d2.list || [];
+
+    // Artimiausios ~24h (8 žingsniai po 3h)
+    const hourly = document.getElementById('owmHourly');
+    hourly.innerHTML = list.slice(0,8).map(it => {
+      const pop = Math.round((it.pop||0)*100);
+      return `<div style="flex:0 0 auto;min-width:54px;text-align:center;background:rgba(255,255,255,.03);border-radius:8px;padding:8px 6px;font-family:'Space Mono',monospace;">
+        <div style="font-size:9px;color:var(--mu)">${hm(it.dt)}</div>
+        <div style="font-size:18px;margin:4px 0">${owmEmoji(it.weather[0].icon)}</div>
+        <div style="font-size:11px;font-weight:700;color:var(--tx)">${sgn(it.main.temp)}</div>
+        <div style="font-size:9px;color:${pop>=50?'#4fc3f7':'var(--mu)'};margin-top:2px">💧${pop}%</div>
+      </div>`;
+    }).join('');
+
+    // Grupavimas pagal vietinę dieną
+    const dayKey = dt => new Date(dt*1000).toLocaleDateString('sv-SE');
+    const days = {};
+    list.forEach(it => {
+      const k = dayKey(it.dt);
+      (days[k] = days[k] || []).push(it);
     });
-    if (tMax !== -99) document.getElementById('fcMax').textContent = (tMax>0?'+':'')+tMax.toFixed(0)+'°';
-    if (tMin !== 99)  document.getElementById('fcMin').textContent = (tMin>0?'+':'')+tMin.toFixed(0)+'°';
+    const keys = Object.keys(days).sort();
+    const todayK = dayKey(Date.now()/1000);
+    const nextKeys = keys.filter(k => k > todayK).slice(0,4);
+
+    // Rytoj max/min
+    if (nextKeys.length) {
+      const t = days[nextKeys[0]];
+      document.getElementById('fcMax').textContent = sgn(Math.max(...t.map(i=>i.main.temp_max)));
+      document.getElementById('fcMin').textContent = sgn(Math.min(...t.map(i=>i.main.temp_min)));
+    }
+    // Kelios dienos: savaitės diena, ikona, max/min, kritulių tikimybė, vėjas
+    const wd = ['Sekm','Pirm','Antr','Treč','Ketv','Penk','Šešt'];
+    document.getElementById('owmDaily').innerHTML = nextKeys.map(k => {
+      const t = days[k];
+      const mx = Math.max(...t.map(i=>i.main.temp_max)), mn = Math.min(...t.map(i=>i.main.temp_min));
+      const pop = Math.round(Math.max(...t.map(i=>i.pop||0))*100);
+      const wind = Math.max(...t.map(i=>i.wind.speed));
+      const mid = t.find(i=>new Date(i.dt*1000).getHours()>=12) || t[0];
+      const dayName = wd[new Date(k+'T12:00:00').getDay()];
+      return `<div style="display:grid;grid-template-columns:42px 26px 1fr auto;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:11px;">
+        <span style="color:var(--mu)">${dayName}</span>
+        <span style="font-size:16px">${owmEmoji(mid.weather[0].icon.replace('n','d'))}</span>
+        <span style="color:var(--mu);font-size:9px">💧${pop}% · 💨${wind.toFixed(0)} m/s</span>
+        <span><span style="color:#f39c12;font-weight:700">${sgn(mx)}</span> <span style="color:var(--a1)">${sgn(mn)}</span></span>
+      </div>`;
+    }).join('');
 
   } catch(e) { console.error('OWM klaida:', e); }
 }
