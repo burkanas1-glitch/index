@@ -205,7 +205,7 @@ h1{font-size:28px;font-weight:800;line-height:1;color:var(--tx);}
     </div>
   </div>
   <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
-    <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--mu);margin-bottom:8px;">ARTIMIAUSIOS VALANDOS</div>
+    <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--mu);margin-bottom:8px;">KIEKVIENĄ VALANDĄ · 24H</div>
     <div id="owmHourly" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;"></div>
   </div>
   <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
@@ -343,7 +343,9 @@ h1{font-size:28px;font-weight:800;line-height:1;color:var(--tx);}
 const CHANNEL_ID  = '3294006';
 const READ_API_KEY = 'Y67A8GD4V5FINMWW';
 const OWM_KEY     = 'A8120352ed2ca3d49994a73a13471108';
-const OWM_CITY    = 'Pakruojis,LT';
+const LAT = 56.271412, LON = 24.000631; // Žeimelis (Google Maps)
+const OWM_LOC     = `lat=${LAT}&lon=${LON}`;
+const OM_LAT = LAT, OM_LON = LON;
 
 let mode = 'period', currentPeriod = '1H';
 const periodMap = {
@@ -756,7 +758,7 @@ async function fetchOWM() {
     const hm = t => new Date(t*1000).toLocaleTimeString('lt-LT',{hour:'2-digit',minute:'2-digit'});
     const sgn = v => (v>0?'+':'')+v.toFixed(0)+'°';
     // Dabartiniai orai
-    const r1 = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${OWM_CITY}&appid=${OWM_KEY}&units=metric&lang=lt`);
+    const r1 = await fetch(`https://api.openweathermap.org/data/2.5/weather?${OWM_LOC}&appid=${OWM_KEY}&units=metric&lang=lt`);
     const d1 = await r1.json();
     document.getElementById('owmTemp').textContent = sgn(d1.main.temp);
     document.getElementById('owmDesc').textContent = d1.weather[0].description;
@@ -782,21 +784,9 @@ async function fetchOWM() {
     document.getElementById('owmRain').textContent = snow ? snow.toFixed(1)+' mm ❄️' : rain.toFixed(1)+' mm';
 
     // Prognozė (3h žingsniais, 5 dienos)
-    const r2 = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${OWM_CITY}&appid=${OWM_KEY}&units=metric&lang=lt`);
+    const r2 = await fetch(`https://api.openweathermap.org/data/2.5/forecast?${OWM_LOC}&appid=${OWM_KEY}&units=metric&lang=lt`);
     const d2 = await r2.json();
     const list = d2.list || [];
-
-    // Artimiausios ~24h (8 žingsniai po 3h)
-    const hourly = document.getElementById('owmHourly');
-    hourly.innerHTML = list.slice(0,8).map(it => {
-      const pop = Math.round((it.pop||0)*100);
-      return `<div style="flex:0 0 auto;min-width:54px;text-align:center;background:rgba(255,255,255,.03);border-radius:8px;padding:8px 6px;font-family:'Space Mono',monospace;">
-        <div style="font-size:9px;color:var(--mu)">${hm(it.dt)}</div>
-        <div style="font-size:18px;margin:4px 0">${owmEmoji(it.weather[0].icon)}</div>
-        <div style="font-size:11px;font-weight:700;color:var(--tx)">${sgn(it.main.temp)}</div>
-        <div style="font-size:9px;color:${pop>=50?'#4fc3f7':'var(--mu)'};margin-top:2px">💧${pop}%</div>
-      </div>`;
-    }).join('');
 
     // Grupavimas pagal vietinę dieną
     const dayKey = dt => new Date(dt*1000).toLocaleDateString('sv-SE');
@@ -835,11 +825,53 @@ async function fetchOWM() {
   } catch(e) { console.error('OWM klaida:', e); }
 }
 
+
+function wmoEmoji(c, isDay) {
+  if (c === 0) return isDay ? '☀️' : '🌙';
+  if (c === 1 || c === 2) return isDay ? '🌤️' : '☁️';
+  if (c === 3) return '☁️';
+  if (c === 45 || c === 48) return '🌫️';
+  if (c >= 51 && c <= 57) return '🌦️';
+  if (c >= 61 && c <= 67) return '🌧️';
+  if (c >= 71 && c <= 77) return '❄️';
+  if (c >= 80 && c <= 82) return '🌧️';
+  if (c === 85 || c === 86) return '🌨️';
+  if (c >= 95) return '⛈️';
+  return '⛅';
+}
+async function fetchHourly() {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${OM_LAT}&longitude=${OM_LON}`
+      + `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day`
+      + `&wind_speed_unit=ms&timezone=auto&forecast_days=2`;
+    const d = await (await fetch(url)).json();
+    const h = d.hourly; if (!h || !h.time) return;
+    const nowMs = Date.now();
+    let start = h.time.findIndex(t => new Date(t).getTime() + 3600000 > nowMs);
+    if (start < 0) start = 0;
+    let html = '';
+    for (let i = start; i < Math.min(start + 24, h.time.length); i++) {
+      const hh = h.time[i].slice(11, 16);
+      const temp = h.temperature_2m[i];
+      const pop = h.precipitation_probability[i] ?? 0;
+      const mm = h.precipitation[i] || 0;
+      html += `<div style="flex:0 0 auto;min-width:50px;text-align:center;background:rgba(255,255,255,.03);border-radius:8px;padding:8px 4px;font-family:'Space Mono',monospace;">
+        <div style="font-size:9px;color:var(--mu)">${i===start?'DABAR':hh}</div>
+        <div style="font-size:18px;margin:4px 0">${wmoEmoji(h.weather_code[i], h.is_day[i])}</div>
+        <div style="font-size:11px;font-weight:700;color:var(--tx)">${(temp>0?'+':'')+temp.toFixed(0)}°</div>
+        <div style="font-size:9px;color:${pop>=50?'#4fc3f7':'var(--mu)'};margin-top:2px">💧${pop}%</div>
+        <div style="font-size:8px;color:var(--mu);margin-top:1px">${mm>0?mm.toFixed(1)+'mm':'💨'+h.wind_speed_10m[i].toFixed(0)}</div>
+      </div>`;
+    }
+    document.getElementById('owmHourly').innerHTML = html;
+  } catch (e) { console.error('Open-Meteo klaida:', e); }
+}
+
 async function fetchAll() {
   const btn = document.getElementById('refreshBtn');
   btn.textContent = '↻  Kraunama...';
   btn.style.opacity = '0.5';
-  await Promise.all([fetchData(), fetchOWM()]);
+  await Promise.all([fetchData(), fetchOWM(), fetchHourly()]);
   if (chartsVisible) await fetchCharts();
   btn.textContent = '↻  Atnaujinti duomenis';
   btn.style.opacity = '1';
@@ -849,6 +881,7 @@ async function fetchAll() {
 fetchAll();
 setInterval(fetchData, 30000);
 setInterval(fetchOWM, 600000);
+setInterval(fetchHourly, 600000);
 setInterval(() => { if (chartsVisible) fetchCharts(); }, 60000);
 </script>
 </body>
