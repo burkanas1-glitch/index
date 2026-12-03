@@ -718,7 +718,18 @@ function calcLocalForecast(feeds) {
   // Dabartinė lauko drėgmė: ≥90% = debesuota/drėgna, net jei slėgis kyla (po lietaus fronto)
   const hNow = hm ? hm.newest : null;
   const wet = hNow !== null && hNow >= 90;
-  if (wet && score >= 0) {
+  // Krituliai: drėgmė ~100% + slėgis krenta + dangus ne giedras, arba OWM dabar mato kritulius
+  const cl0 = (typeof window._owmClouds === 'number') ? window._owmClouds : null;
+  const owmWet = typeof window._owmWxId === 'number' && window._owmWxId < 700;
+  const precipNow = (owmWet && hNow !== null && hNow >= 90) ||
+                    (hNow !== null && hNow >= 96 && score < 0 && !(cl0 !== null && cl0 < 40));
+  if (precipNow) {
+    el_emoji.textContent = pEmoji;
+    el_text.textContent  = 'KRITULIAI: ' + pWord;
+    el_text.style.color  = '#4fc3f7';
+    el_sub.textContent   = owmWet ? 'Drėgmė ~100% ir OWM mato kritulius' : 'Drėgmė ~100% ir slėgis krenta';
+  }
+  else if (wet && score >= 0) {
     // Didelė drėgmė pati nereiškia kritulių (naktį giedrą irgi būna ~100%: rasa, rūkas)
     const clouds = (typeof window._owmClouds === 'number') ? window._owmClouds : null;
     if (clouds !== null && clouds < 40) {
@@ -766,6 +777,7 @@ async function fetchOWM() {
     document.getElementById('owmIcon').textContent = owmEmoji(d1.weather[0].icon);
     window._owmIcon = d1.weather[0].icon;
     window._owmClouds = d1.clouds ? d1.clouds.all : null;
+    window._owmWxId = d1.weather[0].id;
     if (d1.sys && d1.sys.sunrise && d1.sys.sunset) {
       _sun = { rise: d1.sys.sunrise, set: d1.sys.sunset };
       document.getElementById('owmSunrise').textContent = hm(d1.sys.sunrise);
